@@ -796,6 +796,29 @@ dialog:not([open]){display:none}
 .rep-card{border:1px solid #e0dece;border-radius:6px;background:#fbf9ef;padding:12px 13px}
 .rep-card-title{margin:0 0 9px;font-size:9.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:#7c7d6b}
 .settings .rep-card-title{margin:0 0 9px;padding-top:0;border-top:0}
+.rep-info{display:flex;align-items:center;gap:9px;margin:0 0 11px;padding:8px 10px;border-radius:4px;background:#eef3e0;border:1px solid #d9e3bd;color:#526a24;font-size:11px;line-height:1.4;text-decoration:none;transition:background .15s,border-color .15s}
+.rep-info:hover{background:#e3eacd;border-color:#93ac5a}
+.rep-info svg{flex:0 0 auto}
+.rep-info b{display:block;font-weight:600}
+.rep-info span{display:block;font-size:10px;color:#7c7d6b}
+.rep-vscale{margin:10px 0 4px}
+.rep-vscale-title{font-size:10px;color:#8d8e7e;margin-bottom:6px}
+.rep-vscale-bar{position:relative;height:8px;border-radius:4px;background:linear-gradient(90deg,#e4e2d3 0%,#e4e2d3 20%,#c9d79c 20%,#c9d79c 60%,#7f9a43 60%,#526a24 100%)}
+.rep-vscale-bar i{position:absolute;top:-4px;width:4px;height:16px;margin-left:-2px;border-radius:2px;background:#2f3a14;box-shadow:0 0 0 2px #fff}
+.rep-vscale-ticks{position:relative;height:13px;margin-top:3px;font-size:9px;color:#8d8e7e}
+.rep-vscale-ticks span{position:absolute;transform:translateX(-50%)}
+.rep-vscale-ticks span:first-child{transform:none}
+.rep-vscale-ticks span:last-child{transform:translateX(-100%)}
+.rep-vscale-ends{display:grid;grid-template-columns:20% 40% 40%;font-size:9.5px;color:#6f705f;margin-top:2px}
+.rep-vscale-ends span:nth-child(2){display:none}
+.rep-vscale-ends span:nth-child(3){text-align:center}
+.rep-vscale-ends span:nth-child(4){text-align:right}
+.rep-pscale{margin-top:14px}
+.rep-pscale .rep-vscale-bar{background:linear-gradient(90deg,#526a24 0%,#526a24 25%,#7f9a43 25%,#7f9a43 50%,#c9d79c 50%,#c9d79c 75%,#e4e2d3 75%,#e4e2d3 100%)}
+.rep-pscale-ends{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;font-size:9.5px;line-height:1.25;color:#6f705f;margin-top:2px}
+.rep-pscale-ends span{text-align:center}
+.rep-pscale-ends span:first-child{text-align:left}
+.rep-pscale-ends span:last-child{text-align:right}
 .rep-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .rep-kpi{padding:8px 9px;border-radius:4px;background:#f3f1e4}
 .rep-kpi b{display:block;font-size:17px;line-height:1.12;color:var(--green-deep,#526a24);font-weight:600;overflow-wrap:anywhere}
@@ -834,11 +857,6 @@ dialog:not([open]){display:none}
 .rep-details summary{cursor:pointer;font-size:10px;color:#526a24;min-height:28px;display:flex;align-items:center}
 .rep-details p{margin:4px 0 0}
 
-.rep-info{display:flex;align-items:center;gap:9px;margin:0 0 11px;padding:8px 10px;border-radius:4px;background:#eef3e0;border:1px solid #d9e3bd;color:#526a24;font-size:11px;line-height:1.4;text-decoration:none;transition:background .15s,border-color .15s}
-.rep-info:hover{background:#e3eacd;border-color:#93ac5a}
-.rep-info svg{flex:0 0 auto}
-.rep-info b{display:block;font-weight:600}
-.rep-info span{display:block;font-size:10px;color:#7c7d6b}
 .rep-lead{margin:0 0 10px;font-size:11.5px;line-height:1.5;color:#6f705f}
 .rep-burst{padding:11px 0;border-top:1px solid #eceada}
 .rep-burst:first-of-type{border-top:0;padding-top:0}
@@ -2070,6 +2088,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline
     const cells = [];
     const now = new Date();
     const seen = new Set();
+    const total = days.length * HOURS.length;
     let expected = 0, textOnly = 0, duplicates = 0;
     for (const info of days) {
       const day = journal && journal.days ? journal.days[info.iso] : null;
@@ -2090,7 +2109,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline
         }
       }
     }
-    return { cells, expected, textOnly, duplicates, days: days.length };
+    return { cells, expected, total, textOnly, duplicates, days: days.length };
   }
   function repCounts(cells) {
     const counts = new Map();
@@ -2117,6 +2136,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline
     }
     return grid;
   }
+  const REP_BG_MIN_MARKS = 3;
   function repBackground(cells, excluded) {
     const byDay = new Map();
     for (const c of cells) {
@@ -2125,8 +2145,11 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline
       if (!m) { m = new Map(); byDay.set(c.iso, m); }
       m.set(c.state, (m.get(c.state) || 0) + 1);
     }
-    const dayMaps = [...byDay.values()].filter(m => m.size > 0);
-    if (!dayMaps.length) return null;
+    const allDays = [...byDay.values()].filter(m => m.size > 0);
+    if (!allDays.length) return null;
+    const dayTotal = m => { let t = 0; for (const n of m.values()) t += n; return t; };
+    const fullDays = allDays.filter(m => dayTotal(m) >= REP_BG_MIN_MARKS);
+    const dayMaps = fullDays.length ? fullDays : allDays;
     const states = EMOTIONS;
     const medians = new Map();
     for (const s of states) {
@@ -2176,7 +2199,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline
     return {
       bg, medians, pBg, share: medians.get(bg),
       avgRun: bgRuns ? bgCells / bgRuns : 0, bgRuns, switches, transitions,
-      daysTop2, dayCount: dayMaps.length, top2Share: daysTop2 / dayMaps.length
+      daysTop2, dayCount: dayMaps.length, skippedDays: allDays.length - dayMaps.length, top2Share: daysTop2 / dayMaps.length
     };
   }
   function repStability(cells) {
@@ -2322,16 +2345,15 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline
     const n = Math.max(1, b.n || b.duration || 1);
     return -Math.log10(q) * Math.sqrt(n) * (1 + Math.log2(1 + (b.duration || 1)));
   }
-  function repUnionDuration(bursts) {
-    if (!bursts.length) return 0;
-    const arr = bursts.map(b => [b.start, b.end]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    let total = 0, curS = arr[0][0], curE = arr[0][1];
-    for (let i = 1; i < arr.length; i++) {
-      const [s, e] = arr[i];
-      if (s <= curE + 1) curE = Math.max(curE, e);
-      else { total += curE - curS + 1; curS = s; curE = e; }
+  function repBurstHours(bursts, grid) {
+    const set = new Set();
+    for (const b of bursts) {
+      for (let i = b.start; i <= b.end; i++) {
+        const g = grid[i];
+        if (g && g.state) set.add(g.iso + ':' + g.hour);
+      }
     }
-    return total + curE - curS + 1;
+    return set.size;
   }
   function repBurstCellSet(bursts, grid) {
     const set = new Set();
@@ -2456,7 +2478,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline
     });
     return repMergeStateBursts(sig, grid);
   }
-  function repMergeMixedBursts(bursts, grid) {
+  function repMergeMixedBursts(bursts) {
     const arr = bursts.slice().sort((a, b) => a.start - b.start || b.end - a.end);
     const groups = [];
     let cur = null;
@@ -2473,11 +2495,11 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline
     for (const g of groups) {
       const best = g.items.slice().sort((a, b) => b.score - a.score)[0];
       const stateSet = new Set();
-      for (const b of g.items) for (const s of b.states) stateSet.add(s);
-      const b = { ...best, states: [...stateSet], duration: best.end - best.start + 1 };
-      b.q = g.items.reduce((m, x) => Math.min(m, x.q), 1);
-      b.score = repScore(b);
-      out.push(b);
+      for (const b of g.items) for (const st of b.states) stateSet.add(st);
+      const m = { ...best, states: [...stateSet], duration: best.end - best.start + 1 };
+      m.q = g.items.reduce((acc, x) => Math.min(acc, x.q), 1);
+      m.score = repScore(m);
+      out.push(m);
     }
     return out;
   }
@@ -2495,36 +2517,35 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline
         }
         if (n < Math.max(4, Math.ceil(L * 0.5))) continue;
         const core = [];
-        let otherO = 0, otherE = 0;
+        let otherE = 0;
         for (let si = 0; si < states.length; si++) {
           const s = states[si], E = n * base[si], O = counts.get(s) || 0;
-          if (E >= 0.5) core.push({ s, O, E });
-          else { otherO += O; otherE += E; }
+          if (O > 0 || E >= 0.5) core.push({ s, O, E });
+          else otherE += E;
         }
         if (core.length < 2) continue;
-        let G = 0;
+        let G = 0, X2 = 0;
         const contribs = [];
         for (const c of core) {
-          if (c.O > 0 && c.E > 0) {
-            const term = 2 * c.O * Math.log(c.O / c.E);
-            G += term;
-            contribs.push({ state: c.s, O: c.O, E: c.E, term });
+          if (c.E > 0) {
+            X2 += (c.O - c.E) * (c.O - c.E) / c.E;
+            if (c.O > 0) {
+              const term = 2 * c.O * Math.log(c.O / c.E);
+              G += term;
+              contribs.push({ state: c.s, O: c.O, E: c.E, term });
+            }
           }
         }
-        if (otherO > 0 && otherE > 0) {
-          const term = 2 * otherO * Math.log(otherO / otherE);
-          G += term;
-          contribs.push({ state: 'прочие', O: otherO, E: otherE, term });
-        }
-        const cats = core.length + (otherO > 0 ? 1 : 0);
+        if (otherE > 0) X2 += otherE;
+        const cats = core.length + (otherE > 0 ? 1 : 0);
         const df = Math.max(1, cats - 1);
         const p = repChi2SF(G, df);
         pvals.push(p);
-        const V = Math.sqrt(G / (n * df));
+        const V = Math.min(1, Math.sqrt(X2 / (n * df)));
         if (p >= 0.05 || V < 0.15) continue;
         contribs.sort((a, b) => b.term - a.term);
-        const top = contribs.filter(c => c.O > c.E && c.O >= 2 && c.state !== 'прочие').slice(0, 3).map(c => c.state);
-        if (!top.length) continue;
+        const top = contribs.filter(c => c.O > c.E && c.O >= 2).slice(0, 3).map(c => c.state);
+        if (top.length < 2) continue;
         cand.push({ kind: 'mixed', start: t, end: t + L - 1, L, n, G, df, V, p, q: 1, states: top, duration: L });
       }
     }
@@ -2533,7 +2554,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline
       const q = bh.qFor(c.p);
       return { ...c, q, score: repScore({ ...c, q }) };
     });
-    return repMergeMixedBursts(sig, grid);
+    return repMergeMixedBursts(sig);
   }
   function repLongRuns(grid, pBg) {
     const trans = new Map(), totals = new Map();
@@ -2621,7 +2642,12 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline
     const data = repCollect(days);
     const cells = data.cells, N = cells.length;
     const counts = repCounts(cells);
-    const priorStart = addDays(period.start, period.mode === 'week' ? -28 : -90);
+    let priorStart;
+    if (period.mode === 'week') priorStart = addDays(period.start, -28);
+    else {
+      const pd = fromISO(period.start);
+      priorStart = toISO(new Date(pd.getFullYear(), pd.getMonth() - 3, 1));
+    }
     const priorCells = repCollect(repPeriodInfo(priorStart, addDays(period.start, -1))).cells;
     const priorCounts = repCounts(priorCells);
     let priorTotal = 0;
@@ -2634,20 +2660,28 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline
     const grid = repBuildGrid(days);
     let bursts = [];
     let bgForReport = periodBg;
+    let baselineUsed = baseline;
     if (periodBg && N >= 6) {
-      const detect = () => [
-        ...repStateBursts(grid, baseline.pBg),
-        ...repMixedBursts(grid, baseline.pBg),
-        ...repLongRuns(grid, baseline.pBg)
+      const daysWithData = new Set(cells.map(c => c.iso)).size;
+      const ownBaseline = baseline === periodBg;
+      const detect = pBg => [
+        ...repStateBursts(grid, pBg),
+        ...repMixedBursts(grid, pBg),
+        ...(daysWithData >= 4 ? repLongRuns(grid, pBg) : [])
       ];
-      bursts = repDedupeBursts(detect());
+      let usedPBg = baseline.pBg;
+      bursts = repDedupeBursts(detect(usedPBg));
       const excluded = repBurstCellSet(bursts, grid);
-      const bgAfter = excluded.size ? repBackground(cells, excluded) : periodBg;
-      if (bgAfter && bgAfter.bg !== periodBg.bg) {
-        bursts = repDedupeBursts(detect());
-        bgAfter.changed = true;
+      const bgAfter = excluded.size ? repBackground(cells, excluded) : null;
+      if (bgAfter) {
+        if (bgAfter.bg !== periodBg.bg) bgAfter.changed = true;
         bgForReport = bgAfter;
+        if (ownBaseline) {
+          usedPBg = bgAfter.pBg;
+          bursts = repDedupeBursts(detect(usedPBg));
+        }
       }
+      baselineUsed = ownBaseline ? { ...periodBg, pBg: usedPBg } : baseline;
     }
     bursts.sort((a, b) => b.score - a.score);
     const stability = repStability(cells);
@@ -2680,7 +2714,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline
     const topBursts = repTopBursts(bursts, 3);
     return {
       period, days, data, cells, N, counts, sorted, top, modeProbs,
-      periodBg: bgForReport, priorBg, baseline, grid, bursts, topBursts,
+      periodBg: bgForReport, priorBg, baseline: baselineUsed, grid, bursts, topBursts,
       stability, entropy, entropyBits, entropyNorm,
       comparison, comparisonLabel
     };
@@ -2690,7 +2724,9 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline
     const r = reportRange();
     const a = fromISO(r.start), b = fromISO(r.end);
     $('repLabel').textContent = reportMode === 'week'
-      ? `${a.getDate()} ${MONTHS_GEN[a.getMonth()]} – ${b.getDate()} ${MONTHS_GEN[b.getMonth()]} ${b.getFullYear()}`
+      ? (a.getFullYear() === b.getFullYear()
+        ? `${a.getDate()} ${MONTHS_GEN[a.getMonth()]} – ${b.getDate()} ${MONTHS_GEN[b.getMonth()]} ${b.getFullYear()}`
+        : `${a.getDate()} ${MONTHS_GEN[a.getMonth()]} ${a.getFullYear()} – ${b.getDate()} ${MONTHS_GEN[b.getMonth()]} ${b.getFullYear()}`)
       : `${REPORT_MONTHS[a.getMonth()]} ${a.getFullYear()}`;
     $('repWeek').classList.toggle('active', reportMode === 'week');
     $('repMonth').classList.toggle('active', reportMode === 'month');
@@ -2740,12 +2776,11 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline
     return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
   }
   function repRender(body, R) {
-    const range = `${repFmtDate(R.period.start)} – ${repFmtDate(R.period.end)}`;
     const q = repSection('Качество данных');
     q.appendChild(repKpis([
-      [String(R.N), 'валидных часов'],
-      [String(Math.max(0, R.data.expected - R.N)), 'пропусков'],
-      [repFmtPct(R.N / Math.max(R.data.expected, R.N)), 'заполненность'],
+      [R.N + ' ч', 'заполнено'],
+      [Math.max(0, R.data.total - R.N) + ' ч', 'не заполнено'],
+      [repFmtPct(R.data.total ? R.N / R.data.total : 0), 'заполненность'],
       [String(new Set(R.cells.map(c => c.iso)).size), 'дней с отметками']
     ]));
     body.appendChild(q);
@@ -2775,7 +2810,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline
       const bgSec = repSection('Фоновое состояние');
       bgSec.appendChild(repKpis([
         [R.periodBg.bg, 'фон периода'],
-        [repFmtPct(R.periodBg.share), 'робастная доля'],
+        [repFmtPct(R.periodBg.share), 'типичная доля дня в фоне (без всплесков)'],
         [repFmtNum(R.periodBg.avgRun, 1), 'часов в серии'],
         [repFmtPct(R.periodBg.top2Share), 'дней в топ-2']
       ]));
@@ -2864,11 +2899,11 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline
     info.rel = 'noopener';
     info.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg><div><b>Как читать всплески</b><span>Наглядный пример с анимацией — откроется в новой вкладке</span></div>';
     sec.appendChild(info);
-    const total = repUnionDuration(R.bursts);
+    const total = repBurstHours(R.bursts, R.grid);
     sec.appendChild(repKpis([
       [String(R.bursts.length), 'всплесков'],
       [String(total), 'часов во всплесках'],
-      [repFmtPct(R.N ? Math.min(1, total / R.N) : 0), 'периода во всплесках'],
+      [repFmtPct(R.N ? total / R.N : 0), 'доля валидных часов'],
       [String(R.bursts.length ? Math.max(...R.bursts.map(b => b.duration)) : 0), 'самый длинный, ч']
     ]));
     if (!R.bursts.length) {
@@ -2888,8 +2923,8 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline
   function repRenderStability(body, R) {
     const sec = repSection('Стабильность');
     sec.appendChild(repKpis([
-      [repFmtNum(R.entropyBits, 2), 'энтропия, бит'],
-      [repFmtPct(R.entropyNorm), 'нормированная'],
+      [repFmtNum(R.entropyBits, 2), 'разнообразие эмоций: чем больше, тем пестрее (энтропия, бит)'],
+      [repFmtPct(R.entropyNorm), 'разнообразие от возможного максимума: 0% — одна эмоция, 100% — все поровну'],
       [String(R.stability.switches), 'смен состояний'],
       [repFmtPct(R.stability.rate), 'частота смен']
     ]));
@@ -2946,12 +2981,26 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline
     }
     const c = R.comparison;
     sec.appendChild(repKpis([
-      [repFmtNum(c.chi2, 1), 'χ²'],
-      [String(c.df), 'степеней свободы'],
-      [repFmtP(c.p), 'p-value'],
-      [repFmtNum(c.V, 2), "Cramér's V"]
+      [repFmtNum(c.chi2, 1), 'χ² (хи-квадрат) — насколько в целом расходятся наборы эмоций; чем больше, тем сильнее'],
+      [String(c.df), 'степени свободы — сколько эмоций сравнивалось (минус одна)']
     ]));
-    sec.appendChild(repNote(`${R.comparisonLabel}: ${c.p < 0.05 ? 'набор эмоций заметно отличается.' : 'значимых различий нет.'}`));
+    const pos = Math.min(1, c.V / 0.5) * 100;
+    const scale = repEl('div', 'rep-vscale');
+    scale.innerHTML = '<div class="rep-vscale-title">Сила различия (Cramér\'s V): <b>' + repFmtNum(c.V, 2) + '</b></div>'
+      + '<div class="rep-vscale-bar"><i style="left:' + pos.toFixed(1) + '%"></i></div>'
+      + '<div class="rep-vscale-ticks"><span style="left:0">0</span><span style="left:20%">0,1</span><span style="left:60%">0,3</span><span style="left:100%">0,5+</span></div>'
+      + '<div class="rep-vscale-ends"><span>не различаются</span><span>слабое</span><span>заметное</span><span>сильное различие</span></div>';
+    sec.appendChild(scale);
+    const pv = c.p;
+    const pPos = pv <= 0.01 ? pv / 0.01 * 25 : pv <= 0.05 ? 25 + (pv - 0.01) / 0.04 * 25 : pv <= 0.2 ? 50 + (pv - 0.05) / 0.15 * 25 : 75 + Math.min(1, (pv - 0.2) / 0.8) * 25;
+    const pScale = repEl('div', 'rep-vscale rep-pscale');
+    pScale.innerHTML = '<div class="rep-vscale-title">Случайна ли разница (p-value): <b>' + repFmtP(pv) + '</b></div>'
+      + '<div class="rep-vscale-bar"><i style="left:' + pPos.toFixed(1) + '%"></i></div>'
+      + '<div class="rep-vscale-ticks"><span style="left:0">0</span><span style="left:25%">0,01</span><span style="left:50%">0,05</span><span style="left:75%">0,2</span><span style="left:100%">1</span></div>'
+      + '<div class="rep-pscale-ends"><span>точно не случайна</span><span>не случайна</span><span>под вопросом</span><span>похоже на случайность</span></div>';
+    sec.appendChild(pScale);
+    const strength = c.V < 0.1 ? 'слабое' : c.V < 0.3 ? 'заметное' : 'сильное';
+    sec.appendChild(repNote(`${R.comparisonLabel}: ${c.p < 0.05 ? `эмоции в этом периоде распределены иначе, чем раньше, и это вряд ли случайность. Различие ${strength}.` : 'эмоции распределены примерно так же, как раньше; разница в пределах случайности.'}`));
     body.appendChild(sec);
   }
   function repP(lead, text) {
@@ -3013,7 +3062,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline
 
     // 1. data of this report
     const dataNodes = [
-      repP('Период:', `${range}. Уже прошло часов: ${R.data.expected}; валидных отметок: ${R.N}.`),
+      repP('Период:', `${range}. Всего часов в периоде: ${R.data.total}; уже прошло: ${R.data.expected}; валидных отметок: ${R.N} (${repFmtPct(R.data.total ? R.N / R.data.total : 0)} заполненности). Заполненность считается от всех часов выбранного периода.`),
       repP('Особые часы:', `часов с текстом без эмоции — ${R.data.textOnly}; дубликатов — ${R.data.duplicates}. Пропуски не заполняются какой-либо эмоцией: они просто не учитываются.`)
     ];
     if (R.baseline && R.baseline.bg) {
@@ -3022,7 +3071,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline
       dataNodes.push(repP('Обычный уровень для поиска всплесков:', `рассчитан по данным ${src}; опорная эмоция — «${R.baseline.bg}» (${repFmtPct(R.baseline.share)} по медиане дней).`));
     }
     if (R.periodBg) {
-      dataNodes.push(repP('Устойчивость фона:', `смен состояния среди фоновых часов — ${R.periodBg.switches} из ${R.periodBg.transitions} переходов; в среднем ${repFmtNum(R.periodBg.avgRun, 1)} ч подряд; в топ-2 дня входит в ${repFmtPct(R.periodBg.top2Share)} дней.${R.periodBg.changed ? ' После исключения всплесков фон изменился, поэтому поиск был выполнен повторно.' : ''}`));
+      dataNodes.push(repP('Устойчивость фона:', `смен состояния среди фоновых часов — ${R.periodBg.switches} из ${R.periodBg.transitions} переходов; в среднем ${repFmtNum(R.periodBg.avgRun, 1)} ч подряд; в топ-2 дня входит в ${repFmtPct(R.periodBg.top2Share)} дней.${R.periodBg.changed ? ' После исключения всплесков фоновой стала другая эмоция.' : ''}${R.periodBg.skippedDays ? ` Дни, где меньше ${REP_BG_MIN_MARKS} отметок, в расчёт фона не входят (не учтено дней: ${R.periodBg.skippedDays}).` : ''}`));
     }
     sec.appendChild(repMethodItem('Данные этого отчёта', dataNodes, false));
 
@@ -3038,7 +3087,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline
     sec.appendChild(repMethodItem('Всплески: как они находятся', [
       repP('Всплеск эмоции.', 'Для каждой эмоции просматриваются окна по 3, 6, 12 и 24 часа. Число часов с этой эмоцией сравнивается с ожидаемым при обычном уровне (биномиальный критерий). Эпизод засчитывается, если отклонение статистически значимо после поправки Бенджамини–Хохберга (q < 0,05), превышает обычную долю не менее чем на 15 процентных пунктов (для редких эмоций — не менее чем в 2 раза) и содержит минимум 2 часа с этой эмоцией. Перекрывающиеся окна объединяются.'),
       repP('Смена фона.', 'Окно целиком сравнивается с обычным набором эмоций G-критерием; учитывается сила различия (V ≥ 0,15). В описании названы эмоции, которые встречались чаще всего сверх ожидаемого.'),
-      repP('Затяжное состояние.', 'Серия из 3 и более часов одной эмоции. Её вероятность оценивается по цепи Маркова: чем реже эмоция обычно удерживается, тем необычнее длинная серия. Серия, полностью лежащая внутри всплеска эмоции, отдельно не показывается.'),
+      repP('Затяжное состояние.', 'Серия из 3 и более часов одной эмоции. Её вероятность оценивается по цепи Маркова: чем реже эмоция обычно удерживается, тем необычнее длинная серия. Серия, полностью лежащая внутри всплеска эмоции, отдельно не показывается. Чтобы оценка не опиралась на один-два дня, затяжные серии ищутся, только если в периоде есть отметки минимум за 4 дня.'),
       repP('Сила и надёжность.', 'Метка «очень отчётливый» — q < 0,001, «отчётливый» — q < 0,01, «умеренный» — остальные. «Сила» в таблице объединяет надёжность, число часов и длительность; по ней выбираются самые яркие эпизоды, не пересекающиеся по времени.')
     ]));
     if (R.bursts.length) {
@@ -3048,7 +3097,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline
       ]));
     }
     sec.appendChild(repMethodItem('Стабильность', [
-      repP('', 'Энтропия H = −Σ p·log p по наблюдаемым эмоциям: чем она выше, тем разнообразнее набор эмоций. Нормированная энтропия — доля от максимально возможной при таком числе эмоций. Частота смен — доля переходов между соседними часами внутри дня, где эмоция изменилась.')
+      repP('', 'Разнообразие эмоций (энтропия H = −Σ p·log p, в битах): чем оно выше, тем пестрее набор эмоций. Разнообразие от максимума (нормированная энтропия) — доля от максимально возможной при таком числе эмоций. Частота смен — доля переходов между соседними часами внутри дня, где эмоция изменилась.')
     ]));
     sec.appendChild(repMethodItem('Профиль', [
       repP('', 'Цвет ячейки — группа самой частой эмоции в это время, насыщенность — насколько она преобладает, число — количество отметок. Наведите или нажмите на ячейку, чтобы увидеть подробности.')
@@ -3241,11 +3290,14 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) { toast('Нет сохранённых данных.'); return; }
     const name = `myjournal-backup-${todayISO()}.json`;
-    let file = null;
+    let file = null, shareable = false;
     try { file = new File([raw], name, { type: 'application/json' }); } catch (e) {}
-    if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      shareable = !!(file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
+    } catch (e) {}
+    if (shareable) {
       try {
-        await navigator.share({ files: [file], title: 'Копия журнала' });
+        await navigator.share({ files: [file] });
         toast('Копия отправлена. Выберите «Сохранить в Файлы».');
         return;
       } catch (e) {
