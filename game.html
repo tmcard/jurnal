@@ -536,7 +536,7 @@ nav a[aria-current=page]{background:var(--inv-text);color:#7b0d1e;box-shadow:0 0
  .opt{border-radius:16px;padding:13px 14px;min-height:56px;font-size:17px;line-height:1.4}
  .row.split{margin-top:14px;flex-wrap:nowrap}
  .row.split .btn{flex:1;border-radius:14px;font:700 15px/1.2 var(--f-sans)}
- .sheet{width:calc(100% - 16px);bottom:max(8px,env(safe-area-inset-bottom))}
+ .sheet{width:calc(100% - 16px);bottom:calc(max(8px,env(safe-area-inset-bottom)) + var(--lift,0px));transition:transform .42s cubic-bezier(.2,.9,.25,1.12),opacity .25s ease-out,bottom .25s ease-out}
  .glass{max-height:82vh;border-radius:28px;padding:10px 16px 16px}
  .fb .why{font-size:17px}
  .better .ans{font-size:18px}
@@ -1296,8 +1296,8 @@ function meters(){
   $("tG").textContent=st.g;$("verdict").title="";$("tW").textContent=st.w;$("tB").textContent=st.b;
   const m=Math.max(st.P,st.H);
   const D=st.P-st.H,a=Math.abs(D),lv=a<8?0:a<22?1:a<45?2:a<80?3:4,side=D>0?"p":"h";
-  const VP=["","Лёгкий крен: тебя начинают не ценить","Заметный крен: тебя принимают как должное","Сильный крен: тебя перестают уважать","Чаша на земле: презрение"];
-  const VH=["","Лёгкий крен: тебя начинают опасаться","Заметный крен: рядом с тобой напрягаются","Сильный крен: тебя боятся и сторонятся","Чаша на земле: ненависть"];
+  const VP=["","Тебя начинают меньше ценить","Тебя принимают как должное","Тебя перестают уважать","Тебя презирают"];
+  const VH=["","Тебя начинают опасаться","Рядом с тобой напрягаются","Тебя боятся и сторонятся","Тебя ненавидят"];
   const SP=["","Одна-две уступки лишние. Пока легко выправить.","Меньше оправданий и просьб об одобрении — больше спокойных «да» и «нет».","Перестань доказывать и угождать: короткий ответ, своё решение, без поиска утешения.","Нужно несколько твёрдых, спокойных ходов подряд, чтобы чаша поднялась."];
   const SH=["","Чуть много нажима. Пока легко выправить.","Меньше упрёков и контроля — больше прямоты без давления.","Убери нажим и хитрость: признай, что перегнул, и дай ей пространство.","Нужно несколько спокойных, честных ходов подряд, чтобы чаша поднялась."];
   $("verdict").textContent=lv?(side==="p"?VP:VH)[lv]:m>=30?"Равновесие, но обе чаши тяжелы":"Чаши в равновесии";
@@ -1677,6 +1677,18 @@ setTimeout(()=>{if(!cur&&!sample)nextScene()},2500);
   document.getElementById("reset").addEventListener("click",pinNow);
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&sh.classList.contains("on"))close(true)});
   window.addEventListener("hashchange",()=>{if(location.hash!=="#duel"&&location.hash!=="")close(fb.classList.contains("on"))});
+})();
+</script>
+<script>
+// iOS Safari: when its bottom bar is minimised, a tap in the bottom strip expands it.
+// Lift the answer sheet above that strip only while the bar is minimised.
+(function(){
+  if(!matchMedia("(hover:none) and (pointer:coarse)").matches)return;
+  const R=document.documentElement;let base=innerHeight;
+  const upd=()=>{base=Math.min(base,innerHeight);R.style.setProperty("--lift",innerHeight-base>40?"48px":"0px")};
+  addEventListener("resize",upd,{passive:true});addEventListener("scroll",upd,{passive:true});
+  addEventListener("orientationchange",()=>setTimeout(()=>{base=innerHeight;upd()},400));
+  if(window.visualViewport)visualViewport.addEventListener("resize",upd);upd();
 })();
 </script>
 <script>
